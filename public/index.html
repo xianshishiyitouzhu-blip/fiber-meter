@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FiberMeter — Pay-Per-Call &amp; Hold-Invoice L402 Marketplace on Nervos Fiber</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">⚡</div>
+      <div>
+        <h1>FiberMeter</h1>
+        <p class="subtitle">L402 + Hold-Invoice API Marketplace on Nervos CKB Fiber Network</p>
+      </div>
+    </div>
+    <div class="telemetry-strip" id="telemetry-strip">
+      <div class="pill pill-live" title="Live JSON-RPC: https://testnet.ckb.dev/">
+        <span class="dot"></span>
+        <span>CKB Testnet: <strong id="t-block">loading…</strong></span>
+      </div>
+      <div class="pill pill-live" title="Live JSON-RPC: https://mainnet.ckb.dev/">
+        <span class="dot"></span>
+        <span>Mainnet: <strong id="m-block">loading…</strong></span>
+      </div>
+      <div class="pill" title="Live CoinGecko CKB/USD Spot">
+        <span>CKB/USD: <strong id="ckb-price">…</strong></span>
+      </div>
+      <div class="pill pill-mode" id="fiber-mode-pill">
+        <span>Fiber v0.10.1: <strong id="fiber-mode-label">SANDBOX</strong></span>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="badge">Zero Subscriptions · Sub-Cent Micropayments · 100% Atomic Refund Escrow</span>
+      <h2>Monetize any API per call or per second — without credit cards or lost funds.</h2>
+      <p>
+        Traditional card rails charge <strong>2.9% + $0.30</strong>, destroying sub-cent AI and data APIs.
+        <strong>FiberMeter</strong> pairs <strong>HTTP 402 (L402) macaroons</strong> with
+        <strong>Nervos Fiber v0.10.1 Hold Invoices</strong> (<code>new_invoice</code> → <code>Received</code> →
+        <code>settle_invoice</code> / <code>cancel_invoice</code>): buyers lock Shannons off-chain in ~60 ms and
+        <em>only pay when the API delivers a verified <code>200 OK</code></em>.
+      </p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" id="btn-hero-demo">▶ Run 1-Click L402 Hold Demo</button>
+        <button class="btn btn-danger-outline" id="btn-hero-refund">🛡 Test 503 Atomic Refund</button>
+        <button class="btn btn-ghost" id="btn-refresh-all">↻ Refresh Live RPC</button>
+      </div>
+    </div>
+    <div class="wallet-cards">
+      <div class="stat-card">
+        <span class="stat-label">Buyer Channel Balance</span>
+        <strong class="stat-value" id="bal-buyer">— CKB</strong>
+        <span class="stat-sub" id="bal-buyer-usd">≈ $— USD</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">In-Flight HTLC Escrow</span>
+        <strong class="stat-value accent-amber" id="bal-inflight">0.0000 CKB</strong>
+        <span class="stat-sub">Held until 200 OK</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Merchant Revenue</span>
+        <strong class="stat-value accent-emerald" id="bal-merchant">— CKB</strong>
+        <span class="stat-sub" id="bal-merchant-usd">≈ $— USD</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Est. L1 Channel Open Fee</span>
+        <strong class="stat-value" id="l1-open-fee">— CKB</strong>
+        <span class="stat-sub" id="fee-rate-label">Live testnet fee rate</span>
+      </div>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="playground">1. L402 &amp; Hold Escrow Playground</button>
+    <button class="tab" data-tab="stream">2. Pay-Per-Second Stream</button>
+    <button class="tab" data-tab="network">3. Fiber Channel Graph</button>
+    <button class="tab" data-tab="inspector">4. Live CKB Address Inspector</button>
+    <button class="tab" data-tab="merchant">5. Merchant Studio &amp; ROI</button>
+    <button class="tab" data-tab="transparency">Live vs Sandbox Audit</button>
+  </nav>
+
+  <main class="container">
+    <!-- TAB 1: L402 PLAYGROUND -->
+    <section class="panel active" id="tab-playground">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Metered API Marketplace</h3>
+            <span class="hint">Select an endpoint to inspect its HTTP 402 flow</span>
+          </div>
+          <div class="catalog-list" id="catalog-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Interactive L402 Protocol Stepper</h3>
+            <span class="chip" id="selected-mode-chip">HOLD_INVOICE_ATOMIC</span>
+          </div>
+          <div class="selected-meta" id="selected-meta">
+            <strong id="sel-name">Select an endpoint</strong>
+            <code id="sel-path">/v1/metered/ckb-chain-oracle</code>
+          </div>
+
+          <div class="input-row" id="query-input-row">
+            <label for="sel-query">Optional query string</label>
+            <input id="sel-query" type="text" placeholder="?address=ckt1qyqrdsefa43s6m882pcj53m4gdnj4k440axqswmu83" />
+          </div>
+
+          <div class="toggle-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-hold-mode" checked />
+              <span>Use Fiber Hold-Invoice Escrow (<code>payment_hash</code> only → settle on 200 / refund on 5xx)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="chk-force-fail" />
+              <span>Inject upstream <code>503</code> fault (<code>?simulateFail=1</code>)</span>
+            </label>
+          </div>
+
+          <div class="stepper-buttons">
+            <button class="btn btn-step" id="step-1-btn">
+              <span class="step-num">1</span> Request → HTTP 402
+            </button>
+            <button class="btn btn-step" id="step-2-btn" disabled>
+              <span class="step-num">2</span> Dry-Run Route Quote
+            </button>
+            <button class="btn btn-step" id="step-3-btn" disabled>
+              <span class="step-num">3</span> Lock / Pay Fiber Invoice
+            </button>
+            <button class="btn btn-step btn-primary" id="step-4-btn" disabled>
+              <span class="step-num">4</span> Retry L402 &amp; Settle
+            </button>
+            <button class="btn btn-ghost" id="btn-btc-cch" disabled title="Generate BTC Lightning -> CKB Fiber Cross-Chain Hub quote">
+              ₿ BTC CCH Quote
+            </button>
+          </div>
+
+          <div class="trace-box">
+            <div class="trace-header">
+              <span>Live HTTP &amp; Fiber RPC Trace</span>
+              <span class="trace-status" id="trace-status">Idle</span>
+            </div>
+            <pre id="trace-output">Click "1. Request → HTTP 402" or use the 1-Click Demo button above to inspect the live WWW-Authenticate header, HMAC-SHA256 macaroon, Bech32m fibt invoice, Dijkstra routing quote, and cryptographic preimage settlement.</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="card-head">
+          <h3>Recent Cryptographic Settlement &amp; Refund Receipts</h3>
+          <span class="hint">Every 200 OK reveals the SHA-256 preimage; every 503 logs an atomic HTLC refund</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Outcome</th>
+                <th>Endpoint</th>
+                <th>Escrow Mode</th>
+                <th>Charged / Refunded</th>
+                <th>Payment Hash</th>
+                <th>Preimage Proof</th>
+              </tr>
+            </thead>
+            <tbody id="receipts-tbody">
+              <tr><td colspan="7" class="empty">No metered calls executed yet. Run the 1-Click Demo above!</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PAY-PER-SECOND STREAM -->
+    <section class="panel" id="tab-stream">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Pay-Per-Second Streaming Telemetry Meter</h3>
+            <span class="chip">SSE + Auto Fiber Micro-Invoices</span>
+          </div>
+          <p class="muted">
+            Demonstrates real-time metered access (AI token streams, live market feeds, EV charging, IoT).
+            Each tick opens a Fiber micro-invoice, routes Shannons off-chain, and delivers live CKB Pudge Testnet block data.
+            Enforces a <strong>hard client/server budget cap</strong> with instant kill-switch.
+          </p>
+          <div class="form-grid">
+            <div>
+              <label for="stream-tick-ckb">Price per Tick (CKB)</label>
+              <input id="stream-tick-ckb" type="number" step="0.01" min="0.01" max="5" value="0.05" />
+            </div>
+            <div>
+              <label for="stream-budget-ckb">Hard Budget Cap (CKB)</label>
+              <input id="stream-budget-ckb" type="number" step="0.05" min="0.05" max="50" value="0.25" />
+            </div>
+            <div>
+              <label for="stream-interval-ms">Tick Interval (ms)</label>
+              <input id="stream-interval-ms" type="number" step="200" min="300" max="5000" value="1000" />
+            </div>
+          </div>
+          <div class="hero-actions mt-12">
+            <button class="btn btn-primary" id="btn-stream-start">▶ Start Metered Stream</button>
+            <button class="btn btn-danger-outline" id="btn-stream-stop" disabled>■ Kill Switch (Stop)</button>
+          </div>
+
+          <div class="budget-meter mt-16">
+            <div class="budget-meter-labels">
+              <span>Spent: <strong id="stream-spent">0.00 CKB</strong></span>
+              <span>Cap: <strong id="stream-cap">0.25 CKB</strong></span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="stream-bar" style="width: 0%"></div>
+            </div>
+            <div class="hint mt-6" id="stream-status-text">Ready to stream.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Stream Settlement Feed</h3>
+            <span class="hint" id="stream-tick-count">0 ticks</span>
+          </div>
+          <div class="stream-log" id="stream-log">
+            <div class="empty">Start the metered stream to watch live Fiber micro-invoices settle tick-by-tick.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FIBER CHANNEL GRAPH -->
+    <section class="panel" id="tab-network">
+      <div class="card">
+        <div class="card-head">
+          <h3>Multi-Hop Fiber Channel Topology (Dijkstra Min-Fee Routing)</h3>
+          <div class="inline-form">
+            <select id="open-ch-peer">
+              <option value="0x03b82c4d91e5a63f2d80741b5e9c2f7a3d6b80e1f3a5c7d9e1f3a5c7d9e1f3a502">FiberMeter-SG-LSP-01 (Singapore)</option>
+              <option value="0x02c94d5e02f6b74a3e91852c6f0d3a8b4e7c91f2a4b6d8e0f2a4b6d8e0f2a4b603">Nusantara-JKT-Router (Jakarta)</option>
+              <option value="0x03d05e6f13a7c85b4f02963d7a1e4b9c5f8d02a3b5c7e9f1a3b5c7e9f1a3b5c704">CKB-Liquidity-Hub-APAC (Tokyo)</option>
+            </select>
+            <input id="open-ch-amount" type="number" min="99" step="50" value="200" style="width: 110px" />
+            <button class="btn btn-primary" id="btn-open-channel">+ Open Channel (CKB)</button>
+          </div>
+        </div>
+        <div class="svg-wrap">
+          <svg id="topology-svg" viewBox="0 0 920 300" role="img" aria-label="Fiber Channel Graph"></svg>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="card-head">
+          <h3>Active Payment Channels (<code>list_channels</code>)</h3>
+          <span class="hint">Local vs Remote balance updates live on every HTLC lock, settle, or refund</span>
+        </div>
+        <div class="channels-grid" id="channels-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LIVE CKB ADDRESS INSPECTOR -->
+    <section class="panel" id="tab-inspector">
+      <div class="card">
+        <div class="card-head">
+          <h3>Live CKB Address &amp; Fiber Channel Readiness Inspector</h3>
+          <span class="pill pill-live"><span class="dot"></span> LIVE RPC: testnet.ckb.dev / mainnet.ckb.dev</span>
+        </div>
+        <p class="muted">
+          Paste any real Nervos CKB Testnet (<code>ckt1...</code>) or Mainnet (<code>ckb1...</code>) address (RFC-0021 Full Bech32m or Short Bech32).
+          FiberMeter decodes the exact Lock Script in pure JS, calls live <code>get_cells_capacity</code>, reserves the 61 CKB change cell, and calculates your maximum Fiber channel capacity.
+        </p>
+        <div class="search-bar">
+          <input id="ckb-addr-input" type="text" value="ckt1qyqrdsefa43s6m882pcj53m4gdnj4k440axqswmu83" placeholder="ckt1... or ckb1..." />
+          <button class="btn btn-primary" id="btn-inspect-addr">Inspect Live On-Chain</button>
+        </div>
+        <div class="inspect-result mt-16" id="inspect-result">
+          <div class="empty">Click "Inspect Live On-Chain" to query live Nervos CKB Pudge Testnet capacity.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MERCHANT STUDIO & ROI -->
+    <section class="panel" id="tab-merchant">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Monetize Any API in 60 Seconds</h3>
+            <span class="chip">Self-Service L402 Route</span>
+          </div>
+          <form id="merchant-form" class="stack">
+            <div>
+              <label for="m-name">API Name</label>
+              <input id="m-name" required placeholder="e.g. Jakarta FX &amp; Stablecoin Quote API" />
+            </div>
+            <div class="form-grid-2">
+              <div>
+                <label for="m-provider">Provider Name</label>
+                <input id="m-provider" value="Indie SEA Builder" />
+              </div>
+              <div>
+                <label for="m-price">Price per Call (CKB)</label>
+                <input id="m-price" type="number" step="0.05" min="0.01" max="100" value="0.20" required />
+              </div>
+            </div>
+            <div>
+              <label for="m-desc">Short Description</label>
+              <input id="m-desc" placeholder="Pay-per-request verified FX rates without monthly SaaS lock-in." />
+            </div>
+            <div>
+              <label for="m-payload">Sample JSON Response Payload</label>
+              <textarea id="m-payload" rows="3">{"pair":"IDR/USD","rate":15840,"confidence":"high","source":"merchant_api"}</textarea>
+            </div>
+            <label class="checkbox-label">
+              <input type="checkbox" id="m-hold" checked />
+              <span>Enable Hold-Invoice Atomic Escrow Protection (recommended)</span>
+            </label>
+            <button type="submit" class="btn btn-primary">+ Publish Live L402 Endpoint</button>
+          </form>
+          <pre id="merchant-snippet" class="mt-12" style="display:none;"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Fiber vs Stripe vs CKB L1 Unit Economics</h3>
+            <span class="hint">Uses live CoinGecko CKB/USD + live L1 fee rate</span>
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label for="eco-price">Price per API Call (USD)</label>
+              <input id="eco-price" type="number" step="0.001" min="0.0001" max="10" value="0.005" />
+            </div>
+            <div>
+              <label for="eco-calls">Monthly API Calls</label>
+              <input id="eco-calls" type="number" step="10000" min="100" max="50000000" value="100000" />
+            </div>
+          </div>
+          <button class="btn btn-ghost mt-12" id="btn-calc-eco">Recalculate Savings</button>
+          <div id="eco-results" class="mt-16"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: TRANSPARENCY AUDIT -->
+    <section class="panel" id="tab-transparency">
+      <div class="card">
+        <div class="card-head">
+          <h3>Hackathon Transparency Audit: Live vs Simulated Components</h3>
+          <span class="chip">Honest Engineering Disclosure</span>
+        </div>
+        <p class="muted">
+          Per the <em>Show Me the Use Case: Fiber Network Product Hackathon</em> rules, below is the exact live verification status of every layer in FiberMeter.
+        </p>
+        <div id="audit-grid" class="audit-grid mt-12"></div>
+        <div class="mt-16">
+          <h4>Switch to a Live Local <code>fnn v0.10.1</code> Node in One Command</h4>
+          <pre>docker compose -f docker-compose.fnn.yml up -d
+FIBER_MODE=live FIBER_RPC_URL=http://127.0.0.1:8227 npm start</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Built for <strong>Show Me the Use Case: Fiber Network Product Hackathon</strong> (Nervos CKB, Dec 2026)</span>
+    <span>Protocol: <code>nervosnetwork/fiber v0.10.1</code> JSON-RPC 2.0 · Exposed locally at <code>POST /fiber-rpc</code></span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

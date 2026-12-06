@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run unit and integration test suite
+        env:
+          SKIP_LIVE_RPC: "1"
+        run: npm test
+      - name: Run autonomous CLI agent demo
+        env:
+          SKIP_LIVE_RPC: "1"
+        run: npm run demo:cli

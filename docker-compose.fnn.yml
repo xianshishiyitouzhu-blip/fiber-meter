@@ -1,0 +1,26 @@
+# Optional: Launch a real Nervos Fiber Network (fnn v0.10.1) Testnet node
+# After funding your CKB Pudge testnet address at https://faucet.nervos.org/,
+# start FiberMeter in live mode:
+#   FIBER_MODE=live FIBER_RPC_URL=http://127.0.0.1:8227 npm start
+
+services:
+  fnn-testnet:
+    image: nervos/fiber:v0.10.1
+    container_name: fibermeter-fnn-testnet
+    restart: unless-stopped
+    ports:
+      - "8228:8228"       # Fiber P2P port
+      - "127.0.0.1:8227:8227" # Fiber JSON-RPC (bound strictly to localhost)
+    environment:
+      RUST_LOG: info
+      FIBER_SECRET_KEY_PASSWORD: "${FIBER_SECRET_KEY_PASSWORD:?Set FIBER_SECRET_KEY_PASSWORD in .env}"
+    volumes:
+      - fnn-data:/data
+    command:
+      - "-c"
+      - "/data/config.yml"
+      - "-d"
+      - "/data"
+
+volumes:
+  fnn-data:

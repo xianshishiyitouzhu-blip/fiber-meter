@@ -1,0 +1,28 @@
+{
+  "name": "fiber-meter",
+  "version": "1.0.0",
+  "description": "FiberMeter — Pay-Per-Call & Pay-Per-Second L402 + Hold-Invoice API Marketplace on Nervos CKB Fiber Network",
+  "type": "module",
+  "main": "src/server.mjs",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "test": "node --test test/core.test.mjs test/integration.test.mjs",
+    "demo:cli": "node scripts/cli-demo.mjs"
+  },
+  "keywords": [
+    "nervos",
+    "ckb",
+    "fiber-network",
+    "l402",
+    "x402",
+    "micropayments",
+    "hold-invoice",
+    "payment-channels",
+    "api-marketplace"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
